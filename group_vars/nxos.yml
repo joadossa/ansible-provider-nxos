@@ -1,0 +1,24 @@
+ansible_connection: ansible.netcommon.network_cli
+ansible_network_os: cisco.nxos.nxos
+
+ansible_user: "{{ lookup('env', 'NXOS_USER') }}"
+ansible_password: "{{ lookup('env', 'NXOS_PASSWORD') }}"
+
+ansible_command_timeout: 60
+ansible_connect_timeout: 60
+
+# VLAN global do lab
+vlan_id: 10
+vlan_name: USERS
+
+# vPC global
+vpc_domain_id: 10
+vpc_system_priority: 1000
+
+# HSRP global
+hsrp_group: 10
+hsrp_virtual_ip: 172.16.0.1
+
+# Port-channel / trunk global
+port_channel_mode: active
+trunk_vlans: "10"

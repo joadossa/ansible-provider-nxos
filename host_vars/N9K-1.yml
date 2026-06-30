@@ -1,0 +1,41 @@
+---
+# IP usado pelo Ansible para acessar o switch via SSH
+ansible_host: 10.0.2.250
+
+is_vpc_peer: true
+
+# vPC
+vpc_role_priority: 10
+
+# Keepalive usando Ethernet1/3 como interface Layer 3
+# Obs: usa VRF separada para nao conflitar com a VLAN 10 no default VRF.
+vpc_keepalive_interface: Ethernet1/3
+vpc_keepalive_vrf: VPC-KA
+vpc_keepalive_source: 172.16.0.1
+vpc_keepalive_source_prefix: 172.16.0.1/30
+vpc_keepalive_destination: 172.16.0.2
+
+# SVI VLAN 10 / HSRP
+svi_ip: 172.16.0.2/24
+hsrp_priority: 110
+
+# Port-channels no par vPC
+port_channels:
+  - id: 10
+    description: VPC-PEER-LINK-TO-N9K-2
+    members:
+      - Ethernet1/4
+      - Ethernet1/5
+    peer_link: true
+
+  - id: 101
+    description: VPC-TO-N9K-3
+    members:
+      - Ethernet1/1
+    vpc_id: 101
+
+  - id: 102
+    description: VPC-TO-N9K-4
+    members:
+      - Ethernet1/2
+    vpc_id: 102

@@ -1,0 +1,37 @@
+---
+- name: Validar configuracoes basicas em todos os switches
+  hosts: nxos
+  gather_facts: false
+
+  tasks:
+    - name: Validar VLAN, port-channel e trunks
+      cisco.nxos.nxos_command:
+        commands:
+          - show vlan brief
+          - show port-channel summary
+          - show interface trunk
+      register: basic_validation
+
+    - name: Exibir validacao basica
+      ansible.builtin.debug:
+        var: basic_validation.stdout_lines
+
+
+- name: Validar vPC, keepalive e HSRP no par vPC
+  hosts: vpc_peers
+  gather_facts: false
+
+  tasks:
+    - name: Validar vPC, keepalive, HSRP e SVI
+      cisco.nxos.nxos_command:
+        commands:
+          - show vpc
+          - show vpc peer-keepalive
+          - show ip interface brief vrf VPC-KA
+          - show hsrp brief
+          - show ip interface brief vrf all | include Vlan10
+      register: vpc_validation
+
+    - name: Exibir validacao vPC
+      ansible.builtin.debug:
+        var: vpc_validation.stdout_lines

@@ -1,0 +1,19 @@
+---
+# Ajuste esse IP se o N9K-4 tiver outro IP de management no CML
+ansible_host: 10.0.2.253
+
+is_vpc_peer: false
+
+# N9K-4 conecta ao par vPC usando Eth1/1 e Eth1/2 no Po102
+port_channels:
+  - id: 102
+    description: PORT-CHANNEL-TO-VPC-PAIR
+    members:
+      - Ethernet1/1
+      - Ethernet1/2
+
+# PC-2 na VLAN 10
+access_interfaces:
+  - name: Ethernet1/3
+    description: PC-2
+    access_vlan: 10

@@ -1,0 +1,135 @@
+---
+- name: Configurar lab NX-OS com vPC, keepalive L3, VLAN 10, HSRP e port-channels
+  hosts: nxos
+  gather_facts: false
+
+  tasks:
+    - name: Habilitar feature LACP em todos os switches
+      cisco.nxos.nxos_config:
+        lines:
+          - feature lacp
+
+    - name: Habilitar features de vPC, HSRP e interface-vlan no par vPC
+      cisco.nxos.nxos_config:
+        lines:
+          - feature vpc
+          - feature hsrp
+          - feature interface-vlan
+      when: is_vpc_peer | default(false)
+
+    - name: Criar VLAN 10
+      cisco.nxos.nxos_config:
+        parents: "vlan {{ vlan_id }}"
+        lines:
+          - "name {{ vlan_name }}"
+
+    - name: Criar VRF para vPC keepalive
+      cisco.nxos.nxos_config:
+        lines:
+          - "vrf context {{ vpc_keepalive_vrf }}"
+      when: is_vpc_peer | default(false)
+
+    - name: Configurar interface Layer 3 para vPC keepalive
+      cisco.nxos.nxos_config:
+        parents: "interface {{ vpc_keepalive_interface }}"
+        lines:
+          - description VPC-KEEPALIVE
+          - no switchport
+          - "vrf member {{ vpc_keepalive_vrf }}"
+          - "ip address {{ vpc_keepalive_source_prefix }}"
+          - no shutdown
+      when: is_vpc_peer | default(false)
+
+    - name: Configurar dominio vPC
+      cisco.nxos.nxos_config:
+        parents: "vpc domain {{ vpc_domain_id }}"
+        lines:
+          - "role priority {{ vpc_role_priority }}"
+          - "system-priority {{ vpc_system_priority }}"
+          - "peer-keepalive destination {{ vpc_keepalive_destination }} source {{ vpc_keepalive_source }} vrf {{ vpc_keepalive_vrf }}"
+          - peer-gateway
+          - peer-switch
+          - ip arp synchronize
+          - auto-recovery
+          - delay restore 30
+          - "delay restore interface-vlan {{ vlan_id }}"
+      when: is_vpc_peer | default(false)
+
+    - name: Configurar interfaces fisicas membros dos port-channels
+      cisco.nxos.nxos_config:
+        parents: "interface {{ item.1 }}"
+        lines:
+          - "description MEMBER-OF-PO{{ item.0.id }}"
+          - switchport mode trunk
+          - "switchport trunk allowed vlan {{ trunk_vlans }}"
+          - "channel-group {{ item.0.id }} mode {{ port_channel_mode }}"
+          - no shutdown
+      loop: "{{ port_channels | subelements('members') }}"
+
+    - name: Configurar port-channels Layer2 trunk
+      cisco.nxos.nxos_config:
+        parents: "interface port-channel{{ item.id }}"
+        lines:
+          - "description {{ item.description }}"
+          - switchport mode trunk
+          - "switchport trunk allowed vlan {{ trunk_vlans }}"
+          - no shutdown
+      loop: "{{ port_channels }}"
+
+    - name: Configurar port-channel como vPC peer-link
+      cisco.nxos.nxos_config:
+        parents: "interface port-channel{{ item.id }}"
+        lines:
+          - spanning-tree port type network
+          - vpc peer-link
+      loop: "{{ port_channels }}"
+      when:
+        - is_vpc_peer | default(false)
+        - item.peer_link | default(false)
+
+    - name: Configurar port-channels downstream como vPC members
+      cisco.nxos.nxos_config:
+        parents: "interface port-channel{{ item.id }}"
+        lines:
+          - "vpc {{ item.vpc_id }}"
+      loop: "{{ port_channels }}"
+      when:
+        - is_vpc_peer | default(false)
+        - item.vpc_id is defined
+
+    - name: Configurar SVI VLAN 10 no par vPC
+      cisco.nxos.nxos_config:
+        parents: "interface vlan{{ vlan_id }}"
+        lines:
+          - description GATEWAY-USERS
+          - no shutdown
+          - "ip address {{ svi_ip }}"
+          - hsrp version 2
+      when: is_vpc_peer | default(false)
+
+    - name: Configurar HSRP na SVI VLAN 10
+      cisco.nxos.nxos_config:
+        parents:
+          - "interface vlan{{ vlan_id }}"
+          - "hsrp {{ hsrp_group }}"
+        lines:
+          - "ip {{ hsrp_virtual_ip }}"
+          - "priority {{ hsrp_priority }}"
+          - preempt
+          - name HSRP-GRP10
+      when: is_vpc_peer | default(false)
+
+    - name: Configurar interfaces de acesso para PCs
+      cisco.nxos.nxos_config:
+        parents: "interface {{ item.name }}"
+        lines:
+          - "description {{ item.description }}"
+          - switchport mode access
+          - "switchport access vlan {{ item.access_vlan }}"
+          - spanning-tree port type edge
+          - no shutdown
+      loop: "{{ access_interfaces | default([]) }}"
+
+    - name: Salvar configuracao
+      cisco.nxos.nxos_config:
+        save_when: modified

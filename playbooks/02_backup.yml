@@ -1,0 +1,12 @@
+---
+- name: Backup da running-config dos switches NX-OS
+  hosts: nxos
+  gather_facts: false
+
+  tasks:
+    - name: Fazer backup da configuracao atual
+      cisco.nxos.nxos_config:
+        backup: true
+        backup_options:
+          dir_path: backups/
+          filename: "{{ inventory_hostname }}-running-config.cfg"

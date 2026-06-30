@@ -1,0 +1,19 @@
+---
+all:
+  children:
+    nxos:
+      hosts:
+        N9K-1:
+        N9K-2:
+        N9K-3:
+        N9K-4:
+
+    vpc_peers:
+      hosts:
+        N9K-1:
+        N9K-2:
+
+    access_switches:
+      hosts:
+        N9K-3:
+        N9K-4:
